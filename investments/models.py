@@ -31,19 +31,45 @@ def default_chat_reactions():
     return ["like", "heart", "fire", "clap", "dislike"]
 
 
+DEMO_CHAT_COUNTRY_CODES = ("SY", "LB", "JO", "IQ", "SD", "AE", "SA", "YE")
+
+# International mobile numbering prefixes and the number of random subscriber
+# digits after each prefix. These are synthetic display identities, not accounts
+# that can receive calls or messages.
+DEMO_CHAT_MOBILE_PREFIXES = {
+    "SY": tuple((prefix, 7) for prefix in ("91", "92", "93", "94", "95", "96", "98", "99")),
+    "LB": tuple((prefix, 6) for prefix in ("3", "70", "71", "76", "78", "79", "81")),
+    "JO": tuple((prefix, 6) for prefix in (
+        "770", "771", "772", "775", "776", "777", "778", "779",
+        "780", "781", "782", "785", "786", "787", "788", "789",
+        "790", "791", "792", "795", "796", "797", "798", "799",
+    )),
+    "IQ": tuple((prefix, 6) for prefix in (
+        *(f"75{range_digit}{unit_digit}" for range_digit in "01" for unit_digit in "0123456789"),
+        "7520",
+        *(f"77{range_digit}{unit_digit}" for range_digit in "01234567" for unit_digit in "0123456789"),
+        "7780", "7781",
+        *(f"78{range_digit}{unit_digit}" for range_digit in "01234567" for unit_digit in "0123456789"),
+        *(f"788{unit_digit}" for unit_digit in "012345678"),
+        *(f"790{unit_digit}" for unit_digit in "123456"),
+    )),
+    "SD": tuple((prefix, 7) for prefix in ("91", "92", "93", "95", "96", "99")) + (("101", 6),),
+    "AE": tuple((prefix, 7) for prefix in ("50", "52", "54", "55", "56", "58")),
+    "SA": tuple((prefix, 7) for prefix in ("50", "51", "53", "54", "55", "56", "57", "58", "59")),
+    "YE": tuple((prefix, 7) for prefix in ("70", "71", "72", "73", "77")),
+}
+
+
 def make_demo_customer_number(country_code=None):
-    country_code = country_code or make_demo_country_code()
-    dial_code = COUNTRY_DIAL_CODES.get(country_code)
-    if not dial_code:
-        country_code = make_demo_country_code()
-        dial_code = COUNTRY_DIAL_CODES[country_code]
-    national_prefix = "9" if country_code == "SY" else str(secrets.randbelow(9) + 1)
-    national_number = national_prefix + f"{secrets.randbelow(100_000_000):08d}"
+    country_code = country_code if country_code in DEMO_CHAT_COUNTRY_CODES else make_demo_country_code()
+    dial_code = COUNTRY_DIAL_CODES[country_code]
+    prefix, subscriber_digits = secrets.choice(DEMO_CHAT_MOBILE_PREFIXES[country_code])
+    national_number = prefix + f"{secrets.randbelow(10 ** subscriber_digits):0{subscriber_digits}d}"
     return f"+{dial_code}{national_number}"
 
 
 def make_demo_country_code():
-    return secrets.choice(COUNTRY_CHOICES)[0]
+    return secrets.choice(DEMO_CHAT_COUNTRY_CODES)
 
 
 def join_application_photo_path(instance, filename):
@@ -1154,11 +1180,13 @@ class ChatDemoAccount(models.Model):
 
     def save(self, *args, **kwargs):
         generated_fields = []
-        if not self.demo_country_code:
+        if self.demo_country_code not in DEMO_CHAT_COUNTRY_CODES:
             self.demo_country_code = make_demo_country_code()
             generated_fields.append("demo_country_code")
         if not self.demo_customer_number:
             self.demo_customer_number = make_demo_customer_number(self.demo_country_code)
+            while type(self).objects.filter(demo_customer_number=self.demo_customer_number).exclude(pk=self.pk).exists():
+                self.demo_customer_number = make_demo_customer_number(self.demo_country_code)
             generated_fields.append("demo_customer_number")
         if generated_fields and kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = tuple(dict.fromkeys((*kwargs["update_fields"], *generated_fields)))
