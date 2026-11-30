@@ -13,8 +13,10 @@ from .models import (
     SupportOption,
     User,
     WithdrawalRequest,
+    Wallet
 )
 
+admin.site.register(Wallet)
 
 class UserChangeForm(DjangoUserChangeForm):
     class Meta(DjangoUserChangeForm.Meta):
