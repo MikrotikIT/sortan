@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path("967a0cee0525edcb060bceac84799407458a9/", admin.site.urls),
     path("", include("investments.urls")),
 ]
 
